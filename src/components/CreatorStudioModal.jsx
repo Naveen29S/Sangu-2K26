@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   X,
   Plus,
@@ -15,7 +15,10 @@ import {
   Check,
   KeyRound,
   BrainCircuit,
+  Music2,
+  Clock,
 } from 'lucide-react';
+import { deleteTrackAudio, saveTrackAudio } from '../utils/audioStore';
 
 const GRILL_PROMPTS = [
   {
@@ -231,14 +234,20 @@ function createBlankCard(type, existingStars) {
 
 export default function CreatorStudioModal({
   data,
+  initialTab = 'timeline',
   onUpdateData,
   onResetDefaults,
   onClose,
 }) {
-  const [activeTab, setActiveTab] = useState('timeline');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [uploadError, setUploadError] = useState('');
+  const [songUploadStatus, setSongUploadStatus] = useState('');
   const [exported, setExported] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [grillStep, setGrillStep] = useState(0);
   const [grillAnswers, setGrillAnswers] = useState({
     nickname: data.recipientName || '',
@@ -423,8 +432,9 @@ export default function CreatorStudioModal({
         <div className="flex flex-wrap gap-2 border-b border-white/10 bg-slate-950/40 px-5 py-2.5 sm:px-7">
           {[
             { id: 'timeline', label: `Timeline Cards (${stars.length})` },
+            { id: 'songs', label: `Custom Songs (${(data.playlist || []).length})` },
             { id: 'grill', label: 'AI Puzzle Grill' },
-            { id: 'gate', label: 'Secret Gate & Title' },
+            { id: 'gate', label: 'Gate & Countdown' },
             { id: 'finale', label: 'Cake & Gift Pass' },
           ].map((tab) => (
             <button
@@ -1120,17 +1130,35 @@ export default function CreatorStudioModal({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-300">
-                    Your Sign-Off Name
+                    Creator&apos;s Name (for Wish Coupon)
                   </label>
                   <input
                     type="text"
+                    data-testid="creator-name-input"
                     value={data.senderName}
                     onChange={(e) =>
                       onUpdateData({ ...data, senderName: e.target.value })
                     }
+                    placeholder="Your name"
                     className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-300/60"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-300">
+                  Creator&apos;s Mobile / WhatsApp Number (for Wish Coupon Redemption)
+                </label>
+                <input
+                  type="tel"
+                  data-testid="creator-phone-input"
+                  value={data.creatorPhone || ''}
+                  onChange={(e) =>
+                    onUpdateData({ ...data, creatorPhone: e.target.value })
+                  }
+                  placeholder="e.g., +91 9876543210 (used so she can send her Wish Coupon to you)"
+                  className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-300/60"
+                />
               </div>
 
               <div>
@@ -1219,6 +1247,367 @@ export default function CreatorStudioModal({
                   }
                   className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-300/60"
                 />
+              </div>
+
+              {/* Birthday Midnight Countdown Time-Lock Settings */}
+              <div className="space-y-3 rounded-2xl border border-amber-300/20 bg-amber-400/[0.04] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+                    <Clock className="h-4 w-4" />
+                    Birthday Midnight Countdown Time-Lock
+                  </span>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-200">
+                    <input
+                      type="checkbox"
+                      data-testid="countdown-enabled-checkbox"
+                      checked={Boolean(data.countdownConfig?.enabled)}
+                      onChange={(e) =>
+                        onUpdateData((prev) => ({
+                          ...prev,
+                          countdownConfig: {
+                            ...(prev.countdownConfig || {}),
+                            enabled: e.target.checked,
+                          },
+                        }))
+                      }
+                      className="accent-amber-300"
+                    />
+                    <span>Enable Countdown Lock</span>
+                  </label>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                      Unlock Date &amp; Time
+                    </label>
+                    <input
+                      type="datetime-local"
+                      data-testid="countdown-target-input"
+                      value={(data.countdownConfig?.targetIso || '').slice(0, 16)}
+                      onChange={(e) =>
+                        onUpdateData((prev) => ({
+                          ...prev,
+                          countdownConfig: {
+                            ...(prev.countdownConfig || {}),
+                            targetIso: e.target.value,
+                          },
+                        }))
+                      }
+                      className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-amber-300/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                      What Stays Sealed Until Target Time
+                    </label>
+                    <select
+                      data-testid="countdown-scope-select"
+                      value={data.countdownConfig?.lockScope || 'finale'}
+                      onChange={(e) =>
+                        onUpdateData((prev) => ({
+                          ...prev,
+                          countdownConfig: {
+                            ...(prev.countdownConfig || {}),
+                            lockScope: e.target.value,
+                          },
+                        }))
+                      }
+                      className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-amber-300/60"
+                    >
+                      <option value="finale">Birthday Supernova Only (Recommended)</option>
+                      <option value="sky">Entire Galaxy After Secret Gate</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                    Countdown Message
+                  </label>
+                  <input
+                    type="text"
+                    value={data.countdownConfig?.message || ''}
+                    onChange={(e) =>
+                      onUpdateData((prev) => ({
+                        ...prev,
+                        countdownConfig: {
+                          ...(prev.countdownConfig || {}),
+                          message: e.target.value,
+                        },
+                      }))
+                    }
+                    className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-amber-300/60"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'songs' && (
+            <div className="mx-auto max-w-3xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-300/20 bg-rose-400/[0.05] p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-300/35 bg-rose-400/15 text-rose-200">
+                    <Music2 className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-lg font-semibold text-white">
+                      Custom Song List &amp; Audio Uploader
+                    </h3>
+                    <p className="text-xs text-slate-300/85">
+                      Upload MP3/WAV/M4A songs or voice notes from your device—saved locally in IndexedDB and playable anytime from the &ldquo;Our Songs&rdquo; Vinyl Deck.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="add-song-btn"
+                  onClick={() =>
+                    onUpdateData((prev) => ({
+                      ...prev,
+                      playlist: [
+                        ...(prev.playlist || []),
+                        {
+                          id: `song-${Date.now()}`,
+                          title: `Custom Song #${(prev.playlist || []).length + 1}`,
+                          artist: 'For Sangu',
+                          note: 'Special dedication note',
+                          audioUrl: '',
+                          hasLocalAudio: false,
+                        },
+                      ],
+                    }))
+                  }
+                  className="glass-btn-gold inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-amber-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Song</span>
+                </button>
+              </div>
+
+              {songUploadStatus && (
+                <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-2 text-xs text-emerald-200">
+                  {songUploadStatus}
+                </p>
+              )}
+
+              <div className="space-y-3">
+                {(data.playlist || []).map((track, idx) => (
+                  <div
+                    key={track.id}
+                    className="space-y-3 rounded-2xl border border-white/10 bg-slate-950/60 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-400/20 text-xs font-bold text-rose-200">
+                          {idx + 1}
+                        </span>
+                        <span className="text-sm font-semibold text-white">
+                          {track.title}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            track.hasLocalAudio || track.audioUrl
+                              ? 'bg-emerald-400/15 text-emerald-300'
+                              : 'bg-white/10 text-slate-400'
+                          }`}
+                        >
+                          {track.hasLocalAudio
+                            ? 'Uploaded File Ready'
+                            : track.audioUrl
+                              ? 'Audio URL Ready'
+                              : 'Chime Preview (Upload Audio)'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            onUpdateData((prev) => {
+                              const list = [...(prev.playlist || [])];
+                              if (idx <= 0) return prev;
+                              [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]];
+                              return { ...prev, playlist: list };
+                            })
+                          }
+                          aria-label="Move song up"
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === (data.playlist || []).length - 1}
+                          onClick={() =>
+                            onUpdateData((prev) => {
+                              const list = [...(prev.playlist || [])];
+                              if (idx >= list.length - 1) return prev;
+                              [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]];
+                              return { ...prev, playlist: list };
+                            })
+                          }
+                          aria-label="Move song down"
+                          className="cursor-pointer rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white disabled:opacity-25"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteTrackAudio(track.id);
+                            onUpdateData((prev) => ({
+                              ...prev,
+                              playlist: (prev.playlist || []).filter((_, i) => i !== idx),
+                            }));
+                          }}
+                          aria-label="Delete song"
+                          className="cursor-pointer rounded p-1 text-rose-300/75 hover:bg-rose-500/20 hover:text-rose-200"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Song Title
+                        </label>
+                        <input
+                          type="text"
+                          value={track.title}
+                          onChange={(e) =>
+                            onUpdateData((prev) => ({
+                              ...prev,
+                              playlist: (prev.playlist || []).map((t, i) =>
+                                i === idx ? { ...t, title: e.target.value } : t
+                              ),
+                            }))
+                          }
+                          className="w-full rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-xs text-white outline-none focus:border-amber-300/60"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                          Artist / Label
+                        </label>
+                        <input
+                          type="text"
+                          value={track.artist}
+                          onChange={(e) =>
+                            onUpdateData((prev) => ({
+                              ...prev,
+                              playlist: (prev.playlist || []).map((t, i) =>
+                                i === idx ? { ...t, artist: e.target.value } : t
+                              ),
+                            }))
+                          }
+                          className="w-full rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-xs text-white outline-none focus:border-amber-300/60"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-slate-400">
+                        Dedication Note
+                      </label>
+                      <input
+                        type="text"
+                        value={track.note || ''}
+                        onChange={(e) =>
+                          onUpdateData((prev) => ({
+                            ...prev,
+                            playlist: (prev.playlist || []).map((t, i) =>
+                              i === idx ? { ...t, note: e.target.value } : t
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-xl border border-white/15 bg-slate-900/80 px-3 py-2 text-xs text-white outline-none focus:border-amber-300/60"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="glass-btn-gold inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-amber-50">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>Upload Audio File</span>
+                        <input
+                          type="file"
+                          accept="audio/*"
+                          data-testid={`song-upload-${idx}`}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            try {
+                              await saveTrackAudio(track.id, file);
+                              const cleanName = file.name.replace(/\.[^/.]+$/, '');
+                              onUpdateData((prev) => ({
+                                ...prev,
+                                playlist: (prev.playlist || []).map((t, i) =>
+                                  i === idx
+                                    ? {
+                                        ...t,
+                                        hasLocalAudio: true,
+                                        title:
+                                          t.title.startsWith('Custom Song') ||
+                                          t.title.startsWith('Our Starlight') ||
+                                          t.title.startsWith('Midnight Birthday')
+                                            ? cleanName
+                                            : t.title,
+                                      }
+                                    : t
+                                ),
+                              }));
+                              setSongUploadStatus(`Uploaded "${file.name}" cleanly!`);
+                              setTimeout(() => setSongUploadStatus(''), 2600);
+                            } catch {
+                              setSongUploadStatus('Could not save audio file locally.');
+                            } finally {
+                              e.target.value = '';
+                            }
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {track.hasLocalAudio && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            deleteTrackAudio(track.id);
+                            onUpdateData((prev) => ({
+                              ...prev,
+                              playlist: (prev.playlist || []).map((t, i) =>
+                                i === idx ? { ...t, hasLocalAudio: false } : t
+                              ),
+                            }));
+                          }}
+                          className="glass-btn cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-slate-200"
+                        >
+                          Remove File
+                        </button>
+                      )}
+
+                      <input
+                        type="text"
+                        value={track.audioUrl || ''}
+                        onChange={(e) =>
+                          onUpdateData((prev) => ({
+                            ...prev,
+                            playlist: (prev.playlist || []).map((t, i) =>
+                              i === idx ? { ...t, audioUrl: e.target.value } : t
+                            ),
+                          }))
+                        }
+                        placeholder="Or paste an audio URL (e.g. /music/our-song.mp3)"
+                        className="min-w-[200px] flex-1 rounded-lg border border-white/10 bg-slate-900/80 px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-amber-300/60"
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -1376,6 +1765,42 @@ export default function CreatorStudioModal({
                   }
                   className="w-full rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-300/60"
                 />
+              </div>
+
+              <div className="grid gap-4 rounded-2xl border border-amber-300/20 bg-amber-400/[0.04] p-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-amber-200">
+                    Creator&apos;s Name (Wish Coupon Contact)
+                  </label>
+                  <input
+                    type="text"
+                    data-testid="finale-creator-name-input"
+                    value={data.senderName || ''}
+                    onChange={(e) =>
+                      onUpdateData((prev) => ({ ...prev, senderName: e.target.value }))
+                    }
+                    placeholder="Your name"
+                    className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3.5 py-2 text-sm text-white outline-none focus:border-amber-300/60"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-amber-200">
+                    Creator&apos;s Mobile / WhatsApp Number
+                  </label>
+                  <input
+                    type="tel"
+                    data-testid="finale-creator-phone-input"
+                    value={data.creatorPhone || ''}
+                    onChange={(e) =>
+                      onUpdateData((prev) => ({ ...prev, creatorPhone: e.target.value }))
+                    }
+                    placeholder="e.g., +91 9876543210"
+                    className="w-full rounded-xl border border-white/15 bg-slate-950/80 px-3.5 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-300/60"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400 sm:col-span-2">
+                  Displayed on the final Wish Coupon so {data.recipientName || 'she'} can tap to redeem her birthday wish directly with you.
+                </p>
               </div>
             </div>
           )}

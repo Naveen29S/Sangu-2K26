@@ -3,10 +3,16 @@ import { constellationData } from './data/constellationData';
 import StarfieldBackground from './components/StarfieldBackground';
 import ConstellationSky from './components/ConstellationSky';
 import SecretGateModal from './components/SecretGateModal';
+import CosmicBootOverlay from './components/CosmicBootOverlay';
+import CountdownLockModal, {
+  useCountdownRemaining,
+} from './components/CountdownLockModal';
+import WishStarSystem from './components/WishStarSystem';
 import StarPuzzleModal from './components/StarPuzzleModal';
 import PolaroidMemoryModal from './components/PolaroidMemoryModal';
 import OpenWhenLetterModal from './components/OpenWhenLetterModal';
 import CakeFinaleModal from './components/CakeFinaleModal';
+import VinylPlaylistModal from './components/VinylPlaylistBar';
 import CreatorStudioModal from './components/CreatorStudioModal';
 
 const STORAGE_KEY = 'sangu_cosmic_timeline_v3';
@@ -17,7 +23,23 @@ function loadSavedData() {
     if (!raw) return constellationData;
     const parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.stars) && parsed.gateConfig && parsed.finaleConfig) {
-      return parsed;
+      return {
+        ...constellationData,
+        ...parsed,
+        creatorPhone: parsed.creatorPhone ?? constellationData.creatorPhone,
+        countdownConfig: parsed.countdownConfig || constellationData.countdownConfig,
+        playlist:
+          Array.isArray(parsed.playlist) && parsed.playlist.length > 0
+            ? parsed.playlist.filter(
+                (t) =>
+                  !(
+                    (t.id === 'song-our-story' || t.id === 'song-midnight-voice') &&
+                    !t.hasLocalAudio &&
+                    !t.audioUrl
+                  )
+              )
+            : constellationData.playlist,
+      };
     }
   } catch {
     // ignore corrupted storage and fall back to defaults
@@ -28,15 +50,30 @@ function loadSavedData() {
 export default function App() {
   const [universeData, setUniverseData] = useState(loadSavedData);
   const [isUnlocked, setIsUnlocked] = useState(false);
+  const [isBooting, setIsBooting] = useState(false);
+  const [countdownBypassed, setCountdownBypassed] = useState(false);
+  const [isCountdownOpen, setIsCountdownOpen] = useState(false);
   const [connectedLinks, setConnectedLinks] = useState(0);
   const [solvedIds, setSolvedIds] = useState([]);
   const [visitedIds, setVisitedIds] = useState([]);
   const [pendingPuzzleStar, setPendingPuzzleStar] = useState(null);
   const [activeStar, setActiveStar] = useState(null);
   const [isFinaleOpen, setIsFinaleOpen] = useState(false);
+  const [isPlaylistOpen, setIsPlaylistOpen] = useState(false);
   const [isCreatorOpen, setIsCreatorOpen] = useState(false);
+  const [studioInitialTab, setStudioInitialTab] = useState('timeline');
   const [lockedToast, setLockedToast] = useState('');
+  const [musicState, setMusicState] = useState({
+    isPlaying: false,
+    bassEnergy: 0,
+    trackTitle: '',
+  });
+  const [wishMicEnabled, setWishMicEnabled] = useState(false);
+  const [wishManualTriggerId, setWishManualTriggerId] = useState(0);
+  const [wishesCount, setWishesCount] = useState(0);
   const toastTimerRef = useRef(null);
+
+  const countdown = useCountdownRemaining(universeData.countdownConfig);
 
   useEffect(() => {
     return () => {
@@ -70,6 +107,8 @@ export default function App() {
     setConnectedLinks(0);
     setSolvedIds([]);
     setVisitedIds([]);
+    setCountdownBypassed(false);
+    setWishesCount(0);
   };
 
   const handleConnectNext = useCallback(() => {
@@ -101,6 +140,15 @@ export default function App() {
   const handleCloseActiveStar = useCallback(() => setActiveStar(null), []);
   const handleCloseFinale = useCallback(() => setIsFinaleOpen(false), []);
   const handleCloseCreator = useCallback(() => setIsCreatorOpen(false), []);
+  const handleClosePlaylist = useCallback(() => setIsPlaylistOpen(false), []);
+  const handleBootComplete = useCallback(() => setIsBooting(false), []);
+  const handleMusicStateChange = useCallback((state) => setMusicState(state), []);
+  const handleWishGranted = useCallback(() => setWishesCount((c) => c + 1), []);
+
+  const handleUnlockGate = () => {
+    setIsUnlocked(true);
+    setIsBooting(true);
+  };
 
   const handlePuzzleSolved = (star) => {
     setSolvedIds((prev) => (prev.includes(star.id) ? prev : [...prev, star.id]));
@@ -118,6 +166,16 @@ export default function App() {
       toastTimerRef.current = setTimeout(() => setLockedToast(''), 2800);
       return;
     }
+
+    if (
+      countdown.active &&
+      !countdownBypassed &&
+      universeData.countdownConfig?.lockScope !== 'sky'
+    ) {
+      setIsCountdownOpen(true);
+      return;
+    }
+
     setIsFinaleOpen(true);
   };
 
@@ -125,11 +183,36 @@ export default function App() {
     setPendingPuzzleStar(null);
     setActiveStar(null);
     setIsFinaleOpen(false);
+    setIsCountdownOpen(false);
+    setIsPlaylistOpen(false);
     setConnectedLinks(0);
     setSolvedIds([]);
     setVisitedIds([]);
+    setCountdownBypassed(false);
+    setWishesCount(0);
+    setWishMicEnabled(false);
+    setIsBooting(false);
     setIsUnlocked(false);
   };
+
+  const openCreatorTab = (tab = 'timeline') => {
+    setStudioInitialTab(tab);
+    setIsCreatorOpen(true);
+  };
+
+  const isSkyBlockedByCountdown =
+    isUnlocked &&
+    !isBooting &&
+    countdown.active &&
+    !countdownBypassed &&
+    universeData.countdownConfig?.lockScope === 'sky';
+
+  const isWishStarActive =
+    isUnlocked &&
+    !isBooting &&
+    !isSkyBlockedByCountdown &&
+    !isCreatorOpen &&
+    !isFinaleOpen;
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-[#010208]">
@@ -140,11 +223,25 @@ export default function App() {
         connectedLinks={connectedLinks}
         solvedIds={solvedIds}
         visitedIds={visitedIds}
+        countdown={countdown}
+        countdownBypassed={countdownBypassed}
+        musicState={musicState}
         onConnectNext={handleConnectNext}
         onSelectStar={handleSelectStar}
         onOpenFinale={handleOpenFinale}
-        onOpenCreator={() => setIsCreatorOpen(true)}
+        onOpenPlaylist={() => setIsPlaylistOpen(true)}
+        onOpenCreator={() => openCreatorTab('timeline')}
+        onSummonWishStar={() => setWishManualTriggerId((id) => id + 1)}
         onReset={handleReset}
+      />
+
+      {/* Random Shooting Bright Wish Star + 40% Mic Threshold + Full-Screen Flash */}
+      <WishStarSystem
+        enabled={isWishStarActive}
+        manualTriggerId={wishManualTriggerId}
+        onWishGranted={handleWishGranted}
+        micEnabled={wishMicEnabled}
+        onToggleMic={setWishMicEnabled}
       />
 
       {lockedToast && (
@@ -160,12 +257,40 @@ export default function App() {
       {!isUnlocked && !isCreatorOpen && (
         <SecretGateModal
           gateConfig={universeData.gateConfig}
-          onUnlock={() => setIsUnlocked(true)}
-          onOpenCreator={() => setIsCreatorOpen(true)}
+          onUnlock={handleUnlockGate}
+          onOpenCreator={() => openCreatorTab('timeline')}
         />
       )}
 
-      {/* 2. Creator's Star Puzzle Modal */}
+      {/* 2. Smoother Cosmic Boot Loader */}
+      {isUnlocked && isBooting && !isCreatorOpen && (
+        <CosmicBootOverlay
+          recipientName={universeData.recipientName}
+          onComplete={handleBootComplete}
+        />
+      )}
+
+      {/* 3. Midnight Countdown Time-Lock */}
+      {(isSkyBlockedByCountdown || isCountdownOpen) && !isCreatorOpen && (
+        <CountdownLockModal
+          countdownConfig={universeData.countdownConfig}
+          countdown={countdown}
+          onBypass={() => {
+            setCountdownBypassed(true);
+            if (isCountdownOpen) {
+              setIsCountdownOpen(false);
+              setIsFinaleOpen(true);
+            }
+          }}
+          onOpenCreator={() => {
+            setIsCountdownOpen(false);
+            openCreatorTab('gate');
+          }}
+          onClose={isCountdownOpen ? () => setIsCountdownOpen(false) : undefined}
+        />
+      )}
+
+      {/* 4. Creator's Star Puzzle Modal */}
       {pendingPuzzleStar && (
         <StarPuzzleModal
           star={pendingPuzzleStar}
@@ -174,7 +299,7 @@ export default function App() {
         />
       )}
 
-      {/* 3. 3D Flip Polaroid Memory Modal */}
+      {/* 5. 3D Flip Polaroid Memory Modal */}
       {activeStar?.type === 'memory' && (
         <PolaroidMemoryModal
           star={activeStar}
@@ -182,7 +307,7 @@ export default function App() {
         />
       )}
 
-      {/* 4. "Open When..." Wax-Seal Letter Modal */}
+      {/* 6. "Open When..." Wax-Seal Letter Modal */}
       {activeStar?.type === 'letter' && (
         <OpenWhenLetterModal
           star={activeStar}
@@ -191,19 +316,36 @@ export default function App() {
         />
       )}
 
-      {/* 5. Interactive Cake & Gift Reveal Finale Modal */}
+      {/* 7. Interactive Cake & Creator-Redeemable Wish Coupon Finale Modal */}
       {isFinaleOpen && (
         <CakeFinaleModal
           finaleConfig={universeData.finaleConfig}
           stars={universeData.stars}
+          senderName={universeData.senderName}
+          creatorPhone={universeData.creatorPhone}
+          wishesCount={wishesCount}
           onClose={handleCloseFinale}
         />
       )}
 
-      {/* 6. Creator Studio Modal */}
+      {/* 8. Persistent Vinyl Song Deck with Real-Time Beat-Sync Visualizer */}
+      <VinylPlaylistModal
+        playlist={universeData.playlist}
+        autoPlay={isUnlocked && !isBooting}
+        isOpen={isPlaylistOpen}
+        onClose={handleClosePlaylist}
+        onMusicStateChange={handleMusicStateChange}
+        onOpenSongsStudio={() => {
+          setIsPlaylistOpen(false);
+          openCreatorTab('songs');
+        }}
+      />
+
+      {/* 9. Creator Studio Modal */}
       {isCreatorOpen && (
         <CreatorStudioModal
           data={universeData}
+          initialTab={studioInitialTab}
           onUpdateData={handleUpdateData}
           onResetDefaults={handleResetDefaults}
           onClose={handleCloseCreator}

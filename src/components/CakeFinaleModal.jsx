@@ -1,5 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
-import { X, Sparkles, Gift, Wind, RotateCcw, Copy, Check } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  X,
+  Sparkles,
+  Gift,
+  Wind,
+  RotateCcw,
+  Copy,
+  Check,
+  Mic,
+  MicOff,
+  Volume2,
+  Send,
+  Phone,
+} from 'lucide-react';
 import {
   ACCENT_CRAFT_STARS,
   CAT_STICKERS,
@@ -78,29 +91,208 @@ function ConfettiCanvas({ active }) {
   );
 }
 
-export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
+function ScratchFoilOverlay({ revealed, onReveal }) {
+  const canvasRef = useRef(null);
+  const drawingRef = useRef(false);
+  const lastPointRef = useRef(null);
+  const strokeCountRef = useRef(0);
+
+  const paintFoil = useCallback((canvas) => {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    canvas.width = Math.round(rect.width);
+    canvas.height = Math.round(rect.height);
+
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    grad.addColorStop(0, '#f5d08a');
+    grad.addColorStop(0.32, '#e2a96a');
+    grad.addColorStop(0.55, '#fce7b2');
+    grad.addColorStop(0.8, '#d99b82');
+    grad.addColorStop(1, '#c98a5b');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Metallic diagonal foil texture lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 2;
+    for (let x = -canvas.height; x < canvas.width + canvas.height; x += 18) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + canvas.height * 0.5, canvas.height);
+      ctx.stroke();
+    }
+
+    // Center prompt on foil
+    ctx.fillStyle = 'rgba(30, 20, 12, 0.85)';
+    ctx.font = '600 13px Outfit, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✨ SCRATCH HERE TO REVEAL YOUR GIFT ✨', canvas.width / 2, canvas.height / 2 - 4);
+    ctx.font = '500 11px Outfit, system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(30, 20, 12, 0.68)';
+    ctx.fillText('Drag your finger or cursor across the gold foil', canvas.width / 2, canvas.height / 2 + 16);
+  }, []);
+
+  useEffect(() => {
+    if (revealed) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    paintFoil(canvas);
+    const observer = new ResizeObserver(() => {
+      if (!drawingRef.current && strokeCountRef.current === 0) {
+        paintFoil(canvas);
+      }
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [revealed, paintFoil]);
+
+  const scratchAt = (clientX, clientY) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 36;
+    if (lastPointRef.current) {
+      ctx.beginPath();
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    lastPointRef.current = { x, y };
+
+    strokeCountRef.current += 1;
+    if (strokeCountRef.current % 6 === 0) {
+      try {
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let cleared = 0;
+        let sampled = 0;
+        for (let i = 3; i < data.length; i += 4 * 16) {
+          sampled += 1;
+          if (data[i] < 128) cleared += 1;
+        }
+        if (sampled > 0 && cleared / sampled >= 0.38) {
+          onReveal();
+        }
+      } catch {
+        // ignore readback errors
+      }
+    }
+  };
+
+  if (revealed) return null;
+
+  return (
+    <div className="absolute inset-0 z-20 overflow-hidden rounded-2xl">
+      <canvas
+        ref={canvasRef}
+        data-testid="scratch-foil-canvas"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+          drawingRef.current = true;
+          lastPointRef.current = null;
+          scratchAt(e.clientX, e.clientY);
+        }}
+        onPointerMove={(e) => {
+          if (!drawingRef.current) return;
+          scratchAt(e.clientX, e.clientY);
+        }}
+        onPointerUp={() => {
+          drawingRef.current = false;
+          lastPointRef.current = null;
+        }}
+        onPointerCancel={() => {
+          drawingRef.current = false;
+          lastPointRef.current = null;
+        }}
+        className="h-full w-full touch-none cursor-crosshair rounded-2xl"
+      />
+      <button
+        type="button"
+        data-testid="quick-reveal-scratch-btn"
+        onClick={onReveal}
+        className="absolute bottom-2 right-2.5 cursor-pointer rounded-full bg-slate-950/75 px-2.5 py-0.5 text-[10px] font-medium text-amber-100 backdrop-blur-sm transition hover:bg-slate-950"
+      >
+        Quick Reveal
+      </button>
+    </div>
+  );
+}
+
+export default function CakeFinaleModal({
+  finaleConfig,
+  stars = [],
+  senderName = 'Creator',
+  creatorPhone = '',
+  wishesCount = 0,
+  onClose,
+}) {
   const candleTotal = Math.max(1, Number(finaleConfig?.candleCount) || 5);
   const [litCandles, setLitCandles] = useState(() =>
     Array.from({ length: candleTotal }, () => true)
   );
   const [copied, setCopied] = useState(false);
   const [copySelectHint, setCopySelectHint] = useState(false);
+  const [passRevealed, setPassRevealed] = useState(false);
+  const [micActive, setMicActive] = useState(false);
+  const [micError, setMicError] = useState('');
+  const [shoutLevel, setShoutLevel] = useState(0);
+
   const copyTimerRef = useRef(null);
   const codeRef = useRef(null);
+  const micStreamRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const micRafRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
+  const stopShoutMic = useCallback(() => {
+    if (micRafRef.current) {
+      cancelAnimationFrame(micRafRef.current);
+      micRafRef.current = null;
+    }
+    if (micStreamRef.current) {
+      micStreamRef.current.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setMicActive(false);
+    setShoutLevel(0);
+  }, []);
+
   useEffect(() => {
     setLitCandles(Array.from({ length: candleTotal }, () => true));
+    setPassRevealed(false);
   }, [candleTotal]);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      stopShoutMic();
     };
-  }, []);
+  }, [stopShoutMic]);
 
   const allBlownOut = litCandles.length > 0 && litCandles.every((lit) => !lit);
+
+  useEffect(() => {
+    if (allBlownOut) stopShoutMic();
+  }, [allBlownOut, stopShoutMic]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -109,6 +301,60 @@ export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  const startShoutMic = async () => {
+    setMicError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicError('Microphone API unavailable here—tap candles or use the button below.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+
+      micStreamRef.current = stream;
+      audioCtxRef.current = ctx;
+      setMicActive(true);
+
+      const dataArray = new Uint8Array(analyser.fftSize);
+      let loudFrames = 0;
+
+      const sample = () => {
+        if (!micStreamRef.current) return;
+        analyser.getByteTimeDomainData(dataArray);
+        let sumSq = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          const v = (dataArray[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / dataArray.length);
+        // Shout threshold: requires genuinely loud shout, ignoring soft ambient noise/breath
+        const pct = Math.min(100, Math.round((rms / 0.32) * 100));
+        setShoutLevel(pct);
+
+        if (rms >= 0.21) {
+          loudFrames += 1;
+          if (loudFrames >= 2) {
+            setLitCandles(Array.from({ length: candleTotal }, () => false));
+            return;
+          }
+        } else {
+          loudFrames = Math.max(0, loudFrames - 1);
+        }
+
+        micRafRef.current = requestAnimationFrame(sample);
+      };
+      micRafRef.current = requestAnimationFrame(sample);
+    } catch {
+      setMicError('Mic permission declined—tap the candles or use the button below!');
+      stopShoutMic();
+    }
+  };
 
   const blowCandle = (index) => {
     setLitCandles((prev) => prev.map((v, i) => (i === index ? false : v)));
@@ -119,11 +365,16 @@ export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
   };
 
   const relightCandles = () => {
+    setPassRevealed(false);
     setLitCandles(Array.from({ length: candleTotal }, () => true));
   };
 
   const handleCopyCode = async () => {
-    const code = finaleConfig.giftCard.passCode;
+    const wishNote =
+      wishesCount > 0
+        ? ` (${wishesCount} Wish Star wish${wishesCount > 1 ? 'es' : ''} sealed!)`
+        : '';
+    const code = `${finaleConfig.giftCard.passCode}${wishNote}`;
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -366,15 +617,61 @@ export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  data-testid="blow-all-btn"
-                  onClick={blowAllCandles}
-                  className="glass-btn-gold mt-7 inline-flex cursor-pointer items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold text-amber-50"
-                >
-                  <Wind className="h-4 w-4 text-amber-200" />
-                  <span>Blow Out All Candles &amp; Make a Wish</span>
-                </button>
+                {/* Shout Loud Mic Detector + Tap Fallback */}
+                <div className="mt-5 w-full max-w-sm space-y-2.5">
+                  {micActive ? (
+                    <div className="rounded-2xl border border-rose-300/30 bg-slate-950/70 p-3 text-left">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-amber-200">
+                          <Volume2 className="h-3.5 w-3.5 animate-pulse text-rose-300" />
+                          SHOUT LOUD to blow out the candles!
+                        </span>
+                        <button
+                          type="button"
+                          onClick={stopShoutMic}
+                          className="cursor-pointer text-[11px] text-slate-400 hover:text-white"
+                        >
+                          <MicOff className="inline h-3 w-3 mr-0.5" />
+                          Stop
+                        </button>
+                      </div>
+                      <div className="relative mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          style={{ width: `${shoutLevel}%` }}
+                          className="h-full rounded-full bg-gradient-to-r from-amber-300 via-rose-400 to-rose-500 transition-[width] duration-75"
+                        />
+                        <span
+                          title="Shout threshold"
+                          className="absolute bottom-0 top-0 left-[65%] w-0.5 bg-white/90"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="shout-mic-btn"
+                      onClick={startShoutMic}
+                      className="glass-btn-rose inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold text-rose-50 sm:text-sm"
+                    >
+                      <Mic className="h-4 w-4 text-rose-200" />
+                      <span>Use Mic &amp; SHOUT LOUD to Blow Candles</span>
+                    </button>
+                  )}
+
+                  {micError && (
+                    <p className="text-[11px] text-rose-300">{micError}</p>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid="blow-all-btn"
+                    onClick={blowAllCandles}
+                    className="glass-btn-gold inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-6 py-2.5 text-xs font-semibold text-amber-50 sm:text-sm"
+                  >
+                    <Wind className="h-4 w-4 text-amber-200" />
+                    <span>Or Tap to Blow Out All Candles</span>
+                  </button>
+                </div>
               </div>
             ) : (
               /* STAGE 2: CELEBRATION, VINYL MEMORY POLAROIDS & GIFT PASS REVEAL */
@@ -416,11 +713,16 @@ export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
 
                   {/* Bottom / Full-width on Mobile, Right-column on Desktop: Gift Pass + Actions */}
                   <div className="col-span-2 text-left sm:col-span-1 sm:col-start-2">
-                    {/* Starlight Gift Pass Card */}
+                    {/* Starlight Gift Pass Card with Scratch-Off Foil */}
                     <div className="relative rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-400/15 via-rose-400/10 to-slate-900/80 p-3.5 text-left shadow-inner sm:p-4">
+                      <ScratchFoilOverlay
+                        revealed={passRevealed}
+                        onReveal={() => setPassRevealed(true)}
+                      />
+
                       <Sticker
                         src={PARTY_STICKERS.pinkSatinBow}
-                        className="absolute -right-2 -top-3 w-10 rotate-12"
+                        className="absolute -right-2 -top-3 z-30 w-10 rotate-12"
                       />
                       <span className="text-[10px] font-semibold tracking-widest text-amber-200 uppercase">
                         {finaleConfig.giftCard.eyebrow}
@@ -432,7 +734,7 @@ export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
                         {finaleConfig.giftCard.details}
                       </p>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-slate-950/70 px-3.5 py-2">
                         <code
                           ref={codeRef}
                           className="select-all text-xs font-bold tracking-widest text-amber-200"
@@ -458,6 +760,58 @@ export default function CakeFinaleModal({ finaleConfig, stars = [], onClose }) {
                             </>
                           )}
                         </button>
+                      </div>
+
+                      {/* Creator Wish Coupon Redemption Instructions & Contact */}
+                      <div
+                        data-testid="wish-coupon-creator-box"
+                        className="mt-2.5 rounded-xl border border-rose-300/25 bg-rose-500/10 px-3 py-2.5 text-[11px] text-rose-100"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            Redeem this Wish Coupon directly with{' '}
+                            <strong className="text-amber-200">{senderName || 'Creator'}</strong>
+                            {creatorPhone ? ` (${creatorPhone})` : ''}!
+                          </span>
+                          {wishesCount > 0 && (
+                            <span className="rounded-full bg-amber-300/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                              🌠 {wishesCount} Wish{wishesCount > 1 ? 'es' : ''} Sealed
+                            </span>
+                          )}
+                        </div>
+
+                        {(() => {
+                          const digits = (creatorPhone || '').replace(/[^\d]/g, '');
+                          const redeemMsg = encodeURIComponent(
+                            `Hey ${senderName || ''}! I unlocked my Birthday Wish Coupon (${finaleConfig.giftCard.passCode})${
+                              wishesCount > 0
+                                ? ` and made ${wishesCount} birthday wish${wishesCount > 1 ? 'es' : ''} on the Wish Star`
+                                : ''
+                            }! ✨🎁`
+                          );
+                          if (!digits) return null;
+                          return (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              <a
+                                href={`https://wa.me/${digits}?text=${redeemMsg}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                data-testid="redeem-whatsapp-link"
+                                className="glass-btn-gold inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-amber-50"
+                              >
+                                <Send className="h-3 w-3" />
+                                <span>Send Wish Coupon on WhatsApp</span>
+                              </a>
+                              <a
+                                href={`tel:${creatorPhone}`}
+                                className="glass-btn inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-slate-200"
+                              >
+                                <Phone className="h-3 w-3" />
+                                <span>Call</span>
+                              </a>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 

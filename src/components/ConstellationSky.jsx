@@ -9,7 +9,10 @@ import {
   Wand2,
   GitCommitHorizontal,
   Gift,
+  Music2,
+  Clock,
 } from 'lucide-react';
+import { formatCountdownCompact } from './CountdownLockModal';
 import {
   ACCENT_CRAFT_STARS,
   CAT_STICKERS,
@@ -51,10 +54,15 @@ export default function ConstellationSky({
   connectedLinks,
   solvedIds,
   visitedIds,
+  countdown,
+  countdownBypassed,
+  musicState,
   onConnectNext,
   onSelectStar,
   onOpenFinale,
+  onOpenPlaylist,
   onOpenCreator,
+  onSummonWishStar,
   onReset,
 }) {
   const skyRef = useRef(null);
@@ -62,6 +70,9 @@ export default function ConstellationSky({
   const [hoverTargetMatch, setHoverTargetMatch] = useState(false);
   const [dragHint, setDragHint] = useState('');
   const [burstPos, setBurstPos] = useState(null);
+  const [kissBurst, setKissBurst] = useState(null);
+  const cornerTapRef = useRef({ count: 0, lastAt: 0 });
+  const kissTimerRef = useRef(null);
 
   const stars = data.stars || [];
   const totalStars = stars.length;
@@ -82,8 +93,27 @@ export default function ConstellationSky({
   useEffect(() => {
     return () => {
       if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+      if (kissTimerRef.current) clearTimeout(kissTimerRef.current);
     };
   }, []);
+
+  const handleCornerStickerTap = (e) => {
+    e.stopPropagation();
+    const now = Date.now();
+    const prev = cornerTapRef.current;
+    const nextCount = now - prev.lastAt <= 1400 ? prev.count + 1 : 1;
+    cornerTapRef.current = { count: nextCount, lastAt: now };
+
+    if (nextCount >= 3) {
+      cornerTapRef.current = { count: 0, lastAt: 0 };
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX || rect.left + rect.width / 2;
+      const y = e.clientY || rect.top + rect.height / 2;
+      if (kissTimerRef.current) clearTimeout(kissTimerRef.current);
+      setKissBurst({ id: now, x, y });
+      kissTimerRef.current = setTimeout(() => setKissBurst(null), 1500);
+    }
+  };
 
   const showHint = (msg) => {
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
@@ -264,6 +294,34 @@ export default function ConstellationSky({
 
           <button
             type="button"
+            data-testid="open-playlist-btn"
+            onClick={onOpenPlaylist}
+            style={
+              musicState?.isPlaying
+                ? {
+                    transform: `scale(${1 + (musicState.bassEnergy || 0) * 0.05})`,
+                  }
+                : undefined
+            }
+            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-transform duration-75 ${
+              musicState?.isPlaying
+                ? 'song-btn-blended text-white'
+                : 'glass-btn-rose text-rose-50'
+            }`}
+          >
+            <Music2 className="h-3.5 w-3.5 text-rose-200" />
+            <span>Song</span>
+            {musicState?.isPlaying && (
+              <span aria-hidden="true" className="ml-0.5 flex h-3 items-end gap-[2px]">
+                <span className="eq-bar-1 h-full w-[2.5px] rounded-full bg-amber-200" />
+                <span className="eq-bar-2 h-full w-[2.5px] rounded-full bg-rose-200" />
+                <span className="eq-bar-3 h-full w-[2.5px] rounded-full bg-white" />
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             data-testid="creator-studio-btn"
             onClick={onOpenCreator}
             className="glass-btn-gold inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold text-amber-50"
@@ -324,10 +382,12 @@ export default function ConstellationSky({
           {/* Positioned safely in outer corners away from all timeline stars.  */}
           {/* ================================================================= */}
 
-          {/* Top-Left Celebration Cluster */}
+          {/* Top-Left Celebration Cluster (rapid tap x3 -> Kiss Sticker!) */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute left-0 top-0 z-[2] h-32 w-36 origin-top-left scale-[0.52] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
+            data-testid="corner-cluster-tl"
+            onClick={handleCornerStickerTap}
+            title="Tap corner stickers rapidly for a surprise!"
+            className="pointer-events-auto absolute left-0 top-0 z-[15] h-32 w-36 origin-top-left cursor-pointer scale-[0.52] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
           >
             <Sticker
               src={PARTY_STICKERS.discoBall}
@@ -373,8 +433,10 @@ export default function ConstellationSky({
 
           {/* Top-Right Balloons & Botanical Cluster */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute right-0 top-0 z-[2] h-36 w-44 origin-top-right scale-[0.52] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
+            data-testid="corner-cluster-tr"
+            onClick={handleCornerStickerTap}
+            title="Tap corner stickers rapidly for a surprise!"
+            className="pointer-events-auto absolute right-0 top-0 z-[15] h-36 w-44 origin-top-right cursor-pointer scale-[0.52] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
           >
             <Sticker
               src={PARTY_STICKERS.heartBalloon2}
@@ -424,8 +486,10 @@ export default function ConstellationSky({
 
           {/* Bottom-Left Painted Tulips & Cat Heart Cluster */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 left-0 z-[2] h-40 w-44 origin-bottom-left scale-[0.55] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
+            data-testid="corner-cluster-bl"
+            onClick={handleCornerStickerTap}
+            title="Tap corner stickers rapidly for a surprise!"
+            className="pointer-events-auto absolute bottom-0 left-0 z-[15] h-40 w-44 origin-bottom-left cursor-pointer scale-[0.55] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
           >
             <Sticker
               src={HERO_STICKERS.paintedTulips}
@@ -467,8 +531,10 @@ export default function ConstellationSky({
 
           {/* Bottom-Right Wildflower Bouquet & Hug Cluster */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-0 right-0 z-[2] h-40 w-48 origin-bottom-right scale-[0.55] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
+            data-testid="corner-cluster-br"
+            onClick={handleCornerStickerTap}
+            title="Tap corner stickers rapidly for a surprise!"
+            className="pointer-events-auto absolute bottom-0 right-0 z-[15] h-40 w-48 origin-bottom-right cursor-pointer scale-[0.55] sm:scale-[0.68] lg:scale-[0.88] xl:scale-100"
           >
             <Sticker
               src={HERO_STICKERS.wildflowers}
@@ -711,73 +777,87 @@ export default function ConstellationSky({
           })}
 
           {/* Central Birthday Supernova Starburst */}
-          <button
-            type="button"
-            data-testid="supernova-btn"
-            onClick={onOpenFinale}
-            style={{
-              left: `${data.finaleConfig.x}%`,
-              top: `${data.finaleConfig.y}%`,
-            }}
-            className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
-          >
-            <div className="relative flex flex-col items-center">
-              <span
-                className={`pointer-events-none absolute -inset-5 rounded-full blur-xl transition-all duration-500 ${
-                  isTimelineComplete
-                    ? 'bg-gradient-to-r from-amber-400/50 via-rose-400/45 to-amber-300/50 group-hover:blur-2xl'
-                    : 'bg-slate-400/15 group-hover:bg-amber-300/20'
-                }`}
-              />
+          {(() => {
+            const isFinaleTimeLocked =
+              countdown?.active &&
+              !countdownBypassed &&
+              data.countdownConfig?.lockScope !== 'sky';
+            const canOpenSupernova = isTimelineComplete && !isFinaleTimeLocked;
 
-              <span
-                className={`relative flex h-18 w-18 items-center justify-center transition-all duration-500 sm:h-22 sm:w-22 ${
-                  isTimelineComplete
-                    ? 'scale-110 group-hover:scale-120'
-                    : 'opacity-85 group-hover:scale-105 group-hover:opacity-100'
-                }`}
+            return (
+              <button
+                type="button"
+                data-testid="supernova-btn"
+                onClick={onOpenFinale}
+                style={{
+                  left: `${data.finaleConfig.x}%`,
+                  top: `${data.finaleConfig.y}%`,
+                }}
+                className="group absolute z-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer focus:outline-none"
               >
-                <img
-                  src={SUPERNOVA_CRAFT_STAR}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  className={`pointer-events-none h-full w-full select-none object-contain transition-all duration-500 ${
-                    isTimelineComplete
-                      ? 'drop-shadow-[0_0_24px_rgba(251,191,36,0.85)]'
-                      : 'grayscale-[30%] drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]'
-                  }`}
-                />
+                <div className="relative flex flex-col items-center">
+                  <span
+                    className={`pointer-events-none absolute -inset-5 rounded-full blur-xl transition-all duration-500 ${
+                      canOpenSupernova
+                        ? 'bg-gradient-to-r from-amber-400/50 via-rose-400/45 to-amber-300/50 group-hover:blur-2xl'
+                        : 'bg-slate-400/15 group-hover:bg-amber-300/20'
+                    }`}
+                  />
 
-                {/* Status Badge (Lock vs Sparkles) */}
-                <span
-                  className={`pointer-events-none absolute -bottom-0.5 right-0 flex h-6 w-6 items-center justify-center rounded-full border shadow-md ${
-                    isTimelineComplete
-                      ? 'border-amber-200 bg-gradient-to-br from-amber-300 to-rose-400 text-slate-950'
-                      : 'border-white/30 bg-slate-900/90 text-slate-300'
-                  }`}
-                >
-                  {isTimelineComplete ? (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  ) : (
-                    <Lock className="h-3 w-3" />
-                  )}
-                </span>
-              </span>
+                  <span
+                    className={`relative flex h-18 w-18 items-center justify-center transition-all duration-500 sm:h-22 sm:w-22 ${
+                      canOpenSupernova
+                        ? 'scale-110 group-hover:scale-120'
+                        : 'opacity-85 group-hover:scale-105 group-hover:opacity-100'
+                    }`}
+                  >
+                    <img
+                      src={SUPERNOVA_CRAFT_STAR}
+                      alt=""
+                      aria-hidden="true"
+                      draggable={false}
+                      className={`pointer-events-none h-full w-full select-none object-contain transition-all duration-500 ${
+                        canOpenSupernova
+                          ? 'drop-shadow-[0_0_24px_rgba(251,191,36,0.85)]'
+                          : 'grayscale-[30%] drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]'
+                      }`}
+                    />
 
-              <span
-                className={`mt-1.5 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide backdrop-blur-md transition ${
-                  isTimelineComplete
-                    ? 'border-amber-200/70 bg-amber-400/20 text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.3)]'
-                    : 'border-white/10 bg-slate-950/75 text-slate-300'
-                }`}
-              >
-                {isTimelineComplete
-                  ? '✨ Open Birthday Supernova'
-                  : data.finaleConfig.starLabel}
-              </span>
-            </div>
-          </button>
+                    {/* Status Badge (Lock vs Clock vs Sparkles) */}
+                    <span
+                      className={`pointer-events-none absolute -bottom-0.5 right-0 flex h-6 w-6 items-center justify-center rounded-full border shadow-md ${
+                        canOpenSupernova
+                          ? 'border-amber-200 bg-gradient-to-br from-amber-300 to-rose-400 text-slate-950'
+                          : 'border-white/30 bg-slate-900/90 text-slate-300'
+                      }`}
+                    >
+                      {canOpenSupernova ? (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      ) : isTimelineComplete && isFinaleTimeLocked ? (
+                        <Clock className="h-3 w-3 text-amber-300" />
+                      ) : (
+                        <Lock className="h-3 w-3" />
+                      )}
+                    </span>
+                  </span>
+
+                  <span
+                    className={`mt-1.5 rounded-full border px-3 py-1 text-xs font-semibold tracking-wide backdrop-blur-md transition ${
+                      canOpenSupernova
+                        ? 'border-amber-200/70 bg-amber-400/20 text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.3)]'
+                        : 'border-white/10 bg-slate-950/75 text-slate-300'
+                    }`}
+                  >
+                    {canOpenSupernova
+                      ? '✨ Open Birthday Supernova'
+                      : isTimelineComplete && isFinaleTimeLocked
+                        ? `⏳ ${formatCountdownCompact(countdown)}`
+                        : data.finaleConfig.starLabel}
+                  </span>
+                </div>
+              </button>
+            );
+          })()}
         </div>
       </main>
 
@@ -795,6 +875,16 @@ export default function ConstellationSky({
           <span className="text-slate-500">
             • {visitedIds.length}/{totalStars} cards opened
           </span>
+          {onSummonWishStar && (
+            <button
+              type="button"
+              data-testid="summon-wish-star-btn"
+              onClick={onSummonWishStar}
+              className="glass-btn inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-amber-200 hover:text-white"
+            >
+              <span>🌠 Wish Star</span>
+            </button>
+          )}
         </div>
         <p className="text-slate-300/80">
           {isTimelineComplete
@@ -802,6 +892,35 @@ export default function ConstellationSky({
             : data.finaleConfig.lockedMessage}
         </p>
       </footer>
+
+      {/* Rapid Corner-Tap Kiss Sticker Zoom Overlay (pops from exact tap origin) */}
+      {kissBurst && (
+        <div
+          key={kissBurst.id}
+          aria-hidden="true"
+          data-testid="kiss-zoom-overlay"
+          style={{
+            '--kiss-start-x': `${kissBurst.x}px`,
+            '--kiss-start-y': `${kissBurst.y}px`,
+          }}
+          className="animate-kiss-pop pointer-events-none fixed z-50 flex items-center justify-center"
+        >
+          <div className="relative">
+            <img
+              src={HERO_STICKERS.kissingCouple}
+              alt=""
+              draggable={false}
+              className="w-40 select-none object-contain drop-shadow-[0_14px_34px_rgba(244,114,182,0.6)] sm:w-52"
+            />
+            <img
+              src={CAT_STICKERS.heartSolo}
+              alt=""
+              draggable={false}
+              className="absolute -right-4 -top-4 w-10 rotate-12 select-none"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

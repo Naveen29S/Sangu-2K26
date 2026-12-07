@@ -10,7 +10,8 @@
 
 export const constellationData = {
   recipientName: 'Sangu',
-  senderName: 'Yours Forever',
+  senderName: 'Naveen',
+  creatorPhone: '',
   universeTitle: "Sangu's Birthday Galaxy",
   universeSubtitle: 'Solve each star’s puzzle and weave our memories together in order',
 
@@ -173,7 +174,7 @@ export const constellationData = {
     lockedMessage: 'Solve star puzzles to reveal chapters, then drag in timeline order to ignite the Supernova',
     unlockedBadge: 'Timeline Complete • Ignite Your Birthday Supernova!',
     cakeTitle: 'Happy Birthday, Sangu!',
-    cakeSubtitle: 'Tap the candles (or press the button) to blow them out & reveal your gift',
+    cakeSubtitle: 'Tap the candles, or turn on your mic & SHOUT LOUD to blow them out!',
     candleCount: 5,
     revealHeadline: 'To Another Year of Us ✨',
     revealMessage: [
@@ -188,4 +189,48 @@ export const constellationData = {
       passCode: 'SANGU-2K26-WISH',
     },
   },
+
+  countdownConfig: {
+    enabled: true,
+    targetIso: '2026-12-07T00:00:00',
+    lockScope: 'finale', // 'finale' seals Birthday Supernova until target time; 'sky' seals entire sky
+    title: 'Sealed Until Birthday Midnight',
+    message:
+      'Your memories are ready to explore, while the Birthday Supernova stays sealed until the clock strikes midnight.',
+  },
+
+  playlist: [
+    {
+      id: 'song-forever',
+      title: 'Forever',
+      artist: 'Our Default Song',
+      note: 'Plays automatically as your birthday galaxy opens',
+      audioUrl: '/music/forever.m4a',
+      hasLocalAudio: false,
+    },
+    {
+      id: 'song-i-love-you-so',
+      title: 'I Love You So',
+      artist: 'The Walters',
+      note: 'Just for you',
+      audioUrl: '/music/The%20Walters%20--%20I%20Love%20You%20So.mp3',
+      hasLocalAudio: false,
+    },
+    {
+      id: 'song-last-dance',
+      title: 'Last Dance (EndGame)',
+      artist: 'Captain America & Peggy Carter',
+      note: 'Slow dance under the stars',
+      audioUrl: '/music/Captain%20America%20and%20Peggy%20Carter%20Last%20Dance%20Avengers%20EndGame.mp3',
+      hasLocalAudio: false,
+    },
+    {
+      id: 'song-hopelessly-devoted',
+      title: 'Hopelessly Devoted To You',
+      artist: 'Olivia Newton-John (Instrumental)',
+      note: 'Timeless classic',
+      audioUrl: '/music/Hopelessly%20Devoted%20To%20You%20(Made%20Popular%20By%20Olivia%20Newton-John)%20(Karaoke%20Version).mp3',
+      hasLocalAudio: false,
+    },
+  ],
 };

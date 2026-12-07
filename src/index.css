@@ -313,3 +313,140 @@
 .glass-btn-smoked:active {
   transform: scale(0.98);
 }
+
+/* Blended Song Button Animated Gradient & Equalizer */
+@keyframes songBlendFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes eqDance {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.song-btn-blended {
+  background: linear-gradient(
+    120deg,
+    rgba(251, 113, 133, 0.34),
+    rgba(251, 191, 36, 0.28),
+    rgba(192, 132, 252, 0.32),
+    rgba(251, 113, 133, 0.34)
+  );
+  background-size: 260% 260%;
+  animation: songBlendFlow 4.2s ease infinite;
+  border-color: rgba(253, 186, 212, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 22px rgba(244, 114, 182, 0.35);
+}
+
+.eq-bar-1 {
+  animation: eqDance 0.62s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.eq-bar-2 {
+  animation: eqDance 0.48s ease-in-out 0.15s infinite;
+  transform-origin: bottom;
+}
+.eq-bar-3 {
+  animation: eqDance 0.56s ease-in-out 0.3s infinite;
+  transform-origin: bottom;
+}
+
+/* Rapid-Tap Kiss Sticker Zoom Straight Out From Tap Origin */
+@keyframes kissPopFromTap {
+  0% {
+    left: var(--kiss-start-x, 50vw);
+    top: var(--kiss-start-y, 50vh);
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.14) rotate(-8deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.75) rotate(2deg);
+  }
+  55% {
+    left: 50vw;
+    top: 50vh;
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.65) rotate(0deg);
+  }
+  100% {
+    left: 50vw;
+    top: 50vh;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(4.2) rotate(4deg);
+  }
+}
+
+.animate-kiss-pop {
+  animation: kissPopFromTap 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Bright Wish Star Shooting Across Sky + Full-Screen Flash */
+@keyframes wishStarGlide {
+  0% {
+    left: 8%;
+    top: 22%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  88% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.15);
+  }
+  100% {
+    left: 92%;
+    top: 72%;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+}
+
+.animate-wish-star-glide {
+  animation: wishStarGlide 6.4s linear forwards;
+}
+
+@keyframes wishScreenFlash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.98;
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-wish-flash {
+  animation: wishScreenFlash 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.animate-astrolabe {
+  animation: spinSlow 14s linear infinite;
+}
