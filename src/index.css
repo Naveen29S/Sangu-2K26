@@ -398,29 +398,29 @@
 /* Bright Wish Star Shooting Across Sky + Full-Screen Flash */
 @keyframes wishStarGlide {
   0% {
-    left: 8%;
-    top: 22%;
+    left: 6%;
+    top: 16%;
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.6);
+    transform: translate(-50%, -50%) scale(0.75);
   }
-  12% {
+  10% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.1);
+    transform: translate(-50%, -50%) scale(1);
   }
-  88% {
+  85% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.15);
+    transform: translate(-50%, -50%) scale(1.05);
   }
   100% {
-    left: 92%;
-    top: 72%;
+    left: 94%;
+    top: 68%;
     opacity: 0;
-    transform: translate(-50%, -50%) scale(0.8);
+    transform: translate(-50%, -50%) scale(0.7);
   }
 }
 
 .animate-wish-star-glide {
-  animation: wishStarGlide 6.4s linear forwards;
+  animation: wishStarGlide 6.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 
 @keyframes wishScreenFlash {
@@ -449,4 +449,17 @@
 
 .animate-astrolabe {
   animation: spinSlow 14s linear infinite;
+}
+
+/* Mobile (iOS Safari & Android Chrome) touch & viewport polish */
+html,
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }

@@ -256,7 +256,7 @@ export default function ConstellationSky({
   };
 
   return (
-    <div className="relative z-10 flex min-h-screen flex-col justify-between px-4 py-4 sm:px-8 sm:py-5">
+    <div className="relative z-10 flex min-h-dvh flex-col justify-between px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-5">
       {/* Top HUD Header with Celebratory Birthday Gift Typography & Disco Collage Banner */}
       <header className="mx-auto flex w-full max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">

@@ -109,6 +109,16 @@ export default function VinylPlaylistModal({
     }
 
     ensureAudioAnalyser();
+
+    // iOS Safari & Android Chrome: resume AudioContext on first touch/pointer gesture
+    const resumeOnGesture = () => {
+      if (audioCtxRef.current?.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+    };
+    window.addEventListener('pointerdown', resumeOnGesture, { passive: true });
+    window.addEventListener('touchstart', resumeOnGesture, { passive: true });
+
     let frame = 0;
 
     const sampleBeat = () => {
@@ -148,6 +158,8 @@ export default function VinylPlaylistModal({
     vizRafRef.current = requestAnimationFrame(sampleBeat);
     return () => {
       if (vizRafRef.current) cancelAnimationFrame(vizRafRef.current);
+      window.removeEventListener('pointerdown', resumeOnGesture);
+      window.removeEventListener('touchstart', resumeOnGesture);
     };
   }, [isPlaying, resolvedTrack.url, ensureAudioAnalyser]);
 

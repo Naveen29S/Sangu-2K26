@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Sparkles } from 'lucide-react';
+import MeteorCanvasFX from './MeteorCanvasFX';
 
 /**
  * Bright Shooting Wish Star with Pre-Arrival Notification,
@@ -31,6 +32,9 @@ export default function WishStarSystem({
   const analyserRef = useRef(null);
   const rafRef = useRef(null);
   const timersRef = useRef([]);
+  const headTargetRef = useRef(null);
+  const headPosRef = useRef(null);
+  const [flashOrigin, setFlashOrigin] = useState(null);
 
   const clearPhaseTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
@@ -57,6 +61,14 @@ export default function WishStarSystem({
   const triggerWishFlash = useCallback(() => {
     if (phaseRef.current !== 'passing') return;
     clearPhaseTimers();
+    if (headPosRef.current) {
+      setFlashOrigin({ x: headPosRef.current.x, y: headPosRef.current.y });
+    } else {
+      setFlashOrigin({
+        x: window.innerWidth * 0.52,
+        y: window.innerHeight * 0.36,
+      });
+    }
     setPhase('flashing');
     onWishGranted?.();
 
@@ -364,36 +376,14 @@ export default function WishStarSystem({
         </div>
       )}
 
-      {/* Very Bright Shooting Wish Star Gliding Across Sky */}
-      {phase === 'passing' && (
-        <button
-          type="button"
-          data-testid="bright-wish-star"
-          onClick={triggerWishFlash}
-          aria-label="Bright shooting Wish Star"
-          className="animate-wish-star-glide fixed z-35 cursor-pointer focus:outline-none"
-        >
-          <div className="relative flex items-center justify-center">
-            {/* Shimmering Comet Tail */}
-            <div className="pointer-events-none absolute right-5 h-3 w-48 -rotate-[18deg] origin-right rounded-full bg-gradient-to-l from-white via-amber-200/80 to-transparent blur-[2px] sm:w-64" />
-            {/* Intense Luminous Corona */}
-            <div className="pointer-events-none absolute -inset-8 rounded-full bg-amber-200/60 blur-2xl" />
-            <div className="pointer-events-none absolute -inset-4 rounded-full bg-white/80 blur-md" />
-            {/* 4-Point Radiant Flare */}
-            <div className="pointer-events-none absolute h-20 w-1 rounded-full bg-gradient-to-b from-transparent via-white to-transparent" />
-            <div className="pointer-events-none absolute h-1 w-20 rounded-full bg-gradient-to-r from-transparent via-white to-transparent" />
-            {/* Bright White-Gold Core */}
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-[0_0_45px_16px_rgba(255,250,210,0.95)]" />
-          </div>
-        </button>
-      )}
-
-      {/* Full-Screen Bright Flash Back to Normal when Wish Is Heard */}
-      {phase === 'flashing' && (
-        <div
-          aria-hidden="true"
-          data-testid="wish-flash-overlay"
-          className="animate-wish-flash pointer-events-none fixed inset-0 z-50 bg-[radial-gradient(circle_at_center,#ffffff_0%,#fef3c7_45%,#fde68a_100%)]"
+      {/* Motion-Graphics Falling Meteor & Atmospheric Airburst Flash */}
+      {(phase === 'passing' || phase === 'flashing') && (
+        <MeteorCanvasFX
+          phase={phase}
+          headTargetRef={headTargetRef}
+          headPosRef={headPosRef}
+          flashOrigin={flashOrigin}
+          onTriggerWish={triggerWishFlash}
         />
       )}
 
